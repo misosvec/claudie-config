@@ -12,9 +12,11 @@
 {{- $firewallResourceName := printf "firewall_%s" $resourceSuffix }}
 {{- $firewallId           := index $networking $firewallResourceName }}
 {{- $claudieSshPort       := index $networking (printf "claudie_ssh_port_%s" $resourceSuffix) }}
+{{- $agentScriptUrl       := .Data.NodeAgentInstallScriptURL }}
 
 {{- if not $firewallId }}{{ template "node.tpl: missing output 'firewall_<specName>_<fingerprint>' from the networking stage in .Networking.All" }}{{ end }}
 {{- if not $claudieSshPort }}{{ template "node.tpl: missing output 'claudie_ssh_port_<specName>_<fingerprint>' from the networking stage in .Networking.All" }}{{ end }}
+{{- if not $agentScriptUrl }}{{ template "node.tpl: missing .Data.NodeAgentInstallScriptURL, the URL of the script that installs the Claudie node agent" }}{{ end }}
 
 {{- $sshKeyResourceName := printf "key_%s_%s" $nodepool.Name $resourceSuffix }}
 {{- $sshKeyName         := printf "key-%s-%s-%s" $nodepool.Name $clusterHash $specName }}
@@ -91,6 +93,14 @@ fi
 
 {{- end }}
 {{- end }}
+
+# Install the Claudie node agent
+if ! command -v curl >/dev/null 2>&1; then
+  apt-get update
+  apt-get install -y curl
+fi
+curl -fsSL --retry 5 --retry-connrefused -o /run/claudie-agent-install.sh '{{ $agentScriptUrl }}' \
+  && sh /run/claudie-agent-install.sh --node-id '{{ $clusterName }}-{{ $clusterHash }}/{{ $node.Name }}'
 EOF
 }
 
